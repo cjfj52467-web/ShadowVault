@@ -1,0 +1,9 @@
+Package: com.shadowvault.tweak
+Name: ShadowVault
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Versteckte Apps per zweitem Sperrbildschirm-Passwort öffnen (Rootless, iOS 15–18).
+Maintainer: ShadowVault Developer
+Author: ShadowVault Developer
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, firmware (>= 15.0)
