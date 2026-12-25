@@ -1,0 +1,62 @@
+name: Build ShadowVault (Rootless iOS 15-18)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-rootless:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools (ldid, xz, dpkg)
+        run: brew install ldid xz dpkg
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos"
+
+      - name: Download iOS SDK (16.5 / latest available in theos/sdks)
+        run: |
+          git clone --depth=1 https://github.com/theos/sdks.git "$GITHUB_WORKSPACE/theos-sdks"
+          mkdir -p "$GITHUB_WORKSPACE/theos/sdks"
+          # Pick the newest iOS 15–18 SDK available in theos/sdks (prefer 16.5 or 17.5/15.6).
+          if [ -d "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS17.5.sdk" ]; then
+            cp -R "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS17.5.sdk" "$GITHUB_WORKSPACE/theos/sdks/"
+          elif [ -d "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk" ]; then
+            cp -R "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk" "$GITHUB_WORKSPACE/theos/sdks/"
+          elif [ -d "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS15.6.sdk" ]; then
+            cp -R "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS15.6.sdk" "$GITHUB_WORKSPACE/theos/sdks/"
+          else
+            cp -R "$GITHUB_WORKSPACE/theos-sdks"/iPhoneOS*.sdk "$GITHUB_WORKSPACE/theos/sdks/"
+          fi
+          ls -la "$GITHUB_WORKSPACE/theos/sdks"
+
+      - name: Build Rootless .deb package
+        env:
+          THEOS: ${{ github.workspace }}/theos
+        run: |
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          ls -la packages/
+
+      - name: Upload Rootless .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowVault-rootless-iphoneos-arm64
+          path: packages/*.deb
+
+      - name: Create GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packages/*.deb
